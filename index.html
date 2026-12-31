@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Новогодний эфир • Операция 31 декабря</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Prata&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Prata&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,6 +31,7 @@
 <symbol id="i-pause" viewBox="0 0 100 100"><rect x="22" y="16" width="20" height="68" rx="5"/><rect x="58" y="16" width="20" height="68" rx="5"/></symbol>
 <symbol id="i-replay" viewBox="0 0 100 100"><path d="M50 12a38 38 0 1 1-36 26" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"/><path d="M8 12v28h28Z"/></symbol>
 <symbol id="i-eye" viewBox="0 0 100 100"><path d="M50 22C24 22 8 50 8 50s16 28 42 28 42-28 42-28-16-28-42-28Z" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="13"/></symbol>
+<symbol id="i-timer" viewBox="0 0 100 100"><circle cx="50" cy="56" r="36" fill="none" stroke="currentColor" stroke-width="9"/><path d="M50 34v22l14 10M38 6h24M50 6v14" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></symbol>
 <symbol id="i-vol" viewBox="0 0 100 100"><path d="M12 38h18l22-20v64L30 62H12Z"/><path d="M64 34a22 22 0 0 1 0 32M74 22a38 38 0 0 1 0 56" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></symbol>
 <symbol id="i-mute" viewBox="0 0 100 100"><path d="M12 38h18l22-20v64L30 62H12Z"/><path d="M64 38l26 24m0-26-26 26" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></symbol>
 <symbol id="i-expand" viewBox="0 0 100 100"><path d="M10 34V10h24M66 10h24v24M90 66v24H66M34 90H10V66" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/></symbol>
@@ -39,7 +41,7 @@
 <symbol id="i-folder" viewBox="0 0 100 100"><path d="M8 24h32l8 10h44v52H8Z"/></symbol>
 <symbol id="i-flask" viewBox="0 0 100 100"><path d="M40 8h20v26l24 44a10 10 0 0 1-9 14H25a10 10 0 0 1-9-14l24-44Z"/></symbol>
 <symbol id="i-film" viewBox="0 0 100 100"><rect x="10" y="14" width="80" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="8"/><path d="M26 14v72M74 14v72M10 32h16M10 50h16M10 68h16M74 32h16M74 50h16M74 68h16" stroke="currentColor" stroke-width="7"/></symbol>
-<symbol id="i-disc" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="50" r="12"/></symbol>
+<symbol id="i-disc" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="50" r="12"/><circle cx="50" cy="50" r="27" fill="none" stroke="currentColor" stroke-width="4" opacity=".5"/></symbol>
 <symbol id="i-radio" viewBox="0 0 100 100"><rect x="8" y="34" width="84" height="52" rx="10"/><circle cx="32" cy="60" r="14" fill="#0008"/><path d="M58 50h26M58 62h26M58 74h18" stroke="#0008" stroke-width="6" stroke-linecap="round"/><path d="M20 34 74 10" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></symbol>
 <symbol id="i-doc" viewBox="0 0 100 100"><path d="M22 6h40l18 18v70H22Z"/><path d="M32 40h36M32 54h36M32 68h24" stroke="#0007" stroke-width="6" stroke-linecap="round"/></symbol>
 <symbol id="i-map" viewBox="0 0 100 100"><path d="M8 22l28-10 28 10 28-10v66l-28 10-28-10-28 10Z"/></symbol>
@@ -54,26 +56,30 @@
 <div class="studio">
  <div class="curtain left"><div class="fringe"></div></div>
  <div class="curtain right"><div class="fringe"></div></div>
+
  <header class="topbar">
-  <div class="marquee"><span class="bulbs"></span>
-   <div class="brand"><svg class="ic brand-ic"><use href="#i-tv"/></svg>
-    <div class="brand-tx"><b>НОВОГОДНИЙ ЭФИР</b><i>операция «31 декабря»</i></div></div>
-   <span class="bulbs"></span></div>
+  <div class="brand"><svg class="ic brand-ic"><use href="#i-tv"/></svg>
+   <div class="brand-tx"><b>НОВОГОДНИЙ ЭФИР</b><i>операция «31 декабря»</i></div></div>
+  <span class="bulbs"></span>
   <div class="status">
    <div class="onair" id="onair"><span class="lamp"></span><span id="onairTx">ЭФИР ПОВРЕЖДЁН</span></div>
-   <div class="signal" title="Сила сигнала эфира"><div class="bars" id="bars"></div><span id="signalPct">12%</span></div>
+   <div class="signal" title="Сила восстановленного сигнала"><div class="bars" id="bars"></div><span id="signalPct">12%</span></div>
    <div class="clock" id="clock" title="Дата и время вашего устройства">…</div>
    <button class="fsbtn" id="fsBtn" title="Полноэкранный режим (F)"><svg class="ic"><use href="#i-expand"/></svg><span>ВЕСЬ ЭКРАН</span></button>
    <button class="iconbtn" id="muteBtn" title="Звук (M)"><svg class="ic"><use href="#i-vol"/></svg></button>
   </div>
   <div class="parts" id="parts"></div>
  </header>
- <svg class="garland" id="garland" viewBox="0 0 1200 60" preserveAspectRatio="none"></svg>
+
+ <svg class="garland" id="garland" viewBox="0 0 1200 40" preserveAspectRatio="none"></svg>
+
  <main class="stage-wrap"><div id="stage" class="stage"></div></main>
+
  <div class="dock" id="dock"></div>
  <svg class="tree" id="tree" viewBox="0 0 200 280"></svg>
  <footer class="ticker"><div class="ticker-in" id="ticker"></div></footer>
 </div>
+
 <canvas id="fx"></canvas>
 <div class="wipe" id="wipe"></div>
 <div class="toast" id="toast"></div>
