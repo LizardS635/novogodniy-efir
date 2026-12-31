@@ -6,7 +6,7 @@ const icon=(n,c)=>`<svg class="ic ${c||''}"><use href="#i-${n}"/></svg>`;
 const fig=(n,col)=>`<svg class="fig" style="color:${col}"><use href="#i-${n}"/></svg>`;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LET=['А','Б','В','Г'];
-const SAVE='ny_efir_v4';
+const SAVE='ny_efir_v5';
 
 /* ---------- звук ---------- */
 const SFX={ctx:null,media:null,
@@ -33,7 +33,7 @@ const SFX={ctx:null,media:null,
  setMedia(el){this.media=el;if(el)el.muted=S.muted;},
  mute(){if(this.media)this.media.muted=S.muted;}};
 
-/* ---------- содержимое (тексты совпадают с файлами проекта) ---------- */
+/* ---------- содержимое ---------- */
 const TXT={
  yagoda:'«Небольшой плод постоянно находится в движении. Девушка вращает головой, приобретает известность, выглядит печальной и равнодушной, а её глаза перемещаются в разные стороны».',
  antonyms:'Я вам молчание оставлю про бесконечность.\nЭто молчание моё пусть никто не повторяет.\nПусть оно исчезнет в одном месте.\nЯ забираю у вас это молчание.\nЭто молчание про бесконечность.\nБесконечность, бесконечность,\nТишина часов наступила давно.\nБесконечность, бесконечность,\nПосоритесь ещё сильнее те, кто в мире.',
@@ -139,7 +139,7 @@ const Timer={int:null,left:0,total:0,running:false,onEnd:null,onTick:null,
  start(s,e,t){this.stop();this.total=s;this.left=s;this.running=true;this.onEnd=e;this.onTick=t;this.int=setInterval(()=>{this.left=Math.max(0,this.left-.1);this.onTick&&this.onTick(this.left,this.total);if(this.left<=0){this.stop();this.onEnd&&this.onEnd();}},100);this.onTick&&this.onTick(this.left,this.total);},
  stop(){clearInterval(this.int);this.int=null;this.running=false;},
  toggle(){if(this.running)this.stop();else if(this.left>0)this.start(this.left,this.onEnd,this.onTick);}};
-function ring(){const d=h('div','timer-ring',`<svg viewBox="0 0 110 110" width="120" height="120"><circle class="tr-bg" cx="55" cy="55" r="48"/><circle class="tr-fg" cx="55" cy="55" r="48" stroke-dasharray="301.6"/></svg><div class="tr-num">0</div>`);
+function ring(){const d=h('div','timer-ring',`<svg viewBox="0 0 110 110" width="110" height="110"><circle class="tr-bg" cx="55" cy="55" r="48"/><circle class="tr-fg" cx="55" cy="55" r="48" stroke-dasharray="301.6"/></svg><div class="tr-num">0</div>`);
  d.up=(l,t)=>{d.querySelector('.tr-fg').style.strokeDashoffset=(301.6*(1-l/t)).toFixed(1);d.querySelector('.tr-num').textContent=Math.ceil(l);d.classList.toggle('low',l<=5);};return d;}
 
 /* ---------- студия ---------- */
@@ -169,7 +169,22 @@ function tickClock(){const d=new Date();const ds=d.toLocaleDateString('ru-RU',{d
 let toT=null;
 function toast(m){const t=$('#toast');t.innerHTML=m;t.classList.add('show');clearTimeout(toT);toT=setTimeout(()=>t.classList.remove('show'),3600);}
 
-/* ---------- медиа: файлы рядом с index.html, запасной путь assets/ ---------- */
+/* ---------- подгонка экрана: без прокрутки ---------- */
+function fitScreen(){
+ const wrap=$('.stage-wrap'),scr=$('#stage .screen');if(!wrap||!scr)return;
+ scr.style.setProperty('--fs','1');scr.style.setProperty('--ms','1');
+ const avail=wrap.clientHeight-14;
+ let fs=1,ms=1,guard=0;
+ while(scr.offsetHeight>avail&&fs>0.5&&guard++<14){fs-=0.06;scr.style.setProperty('--fs',fs.toFixed(2));}
+ guard=0;
+ while(scr.offsetHeight>avail&&ms>0.55&&guard++<12){ms-=0.06;scr.style.setProperty('--ms',ms.toFixed(2));}
+}
+const fitSoon=()=>requestAnimationFrame(()=>requestAnimationFrame(fitScreen));
+addEventListener('resize',fitSoon);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitSoon);
+addEventListener('load',fitSoon);
+
+/* ---------- медиа ---------- */
 function mediaEl(name,kind){const el=kind==='video'?document.createElement('video'):new Audio();let tried=false;
  el.src=name;el.addEventListener('error',()=>{if(!tried){tried=true;el.src='assets/'+name;if(el.load)el.load();}});return el;}
 function imgEl(name,alt,onFail){const im=h('img');im.alt=alt||'';let tried=false;im.src=name;
@@ -178,30 +193,49 @@ function missing(name){return h('div','missing',`${icon('doc')}<h3>Запись 
 function playPost(name){const el=mediaEl(name,'audio');SFX.setMedia(el);el.play().catch(()=>{});clean(()=>{try{el.pause();}catch(e){}});}
 
 /* ---------- каркас ---------- */
-let acts=[],nextHook=null,onKeyHook=null,cleanups=[];
+let acts=[],nextHook=null,onKeyHook=null,nextGate=null,gateMsg='Сначала ответьте на вопрос или откройте ответ',cleanups=[];
 const clean=f=>cleanups.push(f);
 function runClean(){cleanups.forEach(f=>{try{f();}catch(e){}});cleanups=[];}
 function act(id,label,fn,cls){acts.push({id,label,fn,cls});}
-function revealAct(show){act('reveal','Показать ответ',()=>{S.revealed=true;acts=acts.filter(a=>a.id!=='reveal');show();renderDock();updateTop();save();},'gold');}
 function baseHead(w,kick,cnt,title,prompt){
  w.innerHTML=`<span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>`;
  w.appendChild(h('div','kicker fade-up',`<span class="chip">${kick}</span><span class="cnt">${cnt||''}</span>`));
  w.appendChild(h('h1','q-title fade-up d1',title));
  if(prompt)w.appendChild(h('div','q-prompt fade-up d1',prompt));
  const b=h('div','q-body fade-up d2');w.appendChild(b);return b;}
-function answerBox(main,expl,fact){return h('div','answer',`<div class="a-label">${icon('check')} ОТВЕТ</div><div class="a-main">${main}</div>${expl?`<div class="a-expl">${expl}</div>`:''}${fact?`<div class="fact">${fact}</div>`:''}`);}
-function mcq(body,opts,correct,onCorrect,key){
- const d=td(),dk='mcq_'+(key||'x');
- const og=h('div','opts');body.appendChild(og);
- const verdict=h('div','verdict');body.appendChild(verdict);
- const holder=h('div');body.appendChild(holder);
+function answerBox(main,expl,fact,compact){return h('div','answer'+(compact?' compact':''),`<div class="a-label">${icon('check')} ОТВЕТ</div><div class="a-main">${main}</div>${expl?`<div class="a-expl">${expl}</div>`:''}${fact?`<div class="fact">${fact}</div>`:''}`);}
+function sealed(fn){const s=h('button','sealed',`${icon('seal','wax')}<span class="s-t">ОТВЕТ ЗАПЕЧАТАН</span><span class="s-h">Нажмите здесь или кнопку «Показать ответ» внизу</span>`);s.onclick=fn;return s;}
+/* открытый вопрос: слева вопрос, справа печать → плашка ответа */
+function duoQ(w,kick,cnt,title,prompt,leftNode,makeAnswer,fullBefore,post){
+ const body=baseHead(w,kick,cnt,title,prompt);
+ const duo=h('div','duo'),L=h('div','col-l'),R=h('div','col-r');
+ L.appendChild(leftNode);duo.append(L,R);body.appendChild(duo);
+ const fill=live=>{R.innerHTML='';R.appendChild(makeAnswer());w.classList.remove('q-full');
+  if(live){SFX.play('reveal');if(post)playPost(post);}fitSoon();};
+ if(S.revealed)fill(false);
+ else{
+  if(fullBefore){w.classList.add('q-full');body.appendChild(h('div','seal-chip',icon('seal')+' Ответ запечатан — откроется кнопкой «Показать ответ»'));}
+  const doReveal=()=>{if(S.revealed)return;S.revealed=true;acts=acts.filter(a=>a.id!=='reveal');fill(true);renderDock();updateTop();save();};
+  R.appendChild(sealed(doReveal));
+  act('reveal','Показать ответ',doReveal,'gold');
+ }
+ return body;}
+/* вопрос с вариантами: слева стимул, справа варианты; у каждого вопроса свой ключ */
+function mcqQ(w,kick,cnt,title,prompt,leftNode,opts,correct,expl,key){
+ const body=baseHead(w,kick,cnt,title,prompt);
+ const duo=h('div','duo'),L=h('div','col-l'),R=h('div','col-r');
+ L.appendChild(leftNode);duo.append(L,R);body.appendChild(duo);
+ const d=td(),dk='mcq_'+key;
+ const og=h('div','opts');R.appendChild(og);
+ const verdict=h('div','verdict');R.appendChild(verdict);
+ const holder=h('div');R.appendChild(holder);
  const els=[];let done=!!d[dk];
  const finish=live=>{done=true;d[dk]=true;acts=acts.filter(a=>a.id!=='reveal');
   els.forEach((e,j)=>{e.classList.toggle('correct',j===correct);e.classList.toggle('dim',j!==correct);});
   verdict.className='verdict ok';verdict.innerHTML=icon('check')+(live?' ВЕРНО!':' ПРАВИЛЬНЫЙ ОТВЕТ');
-  if(onCorrect)onCorrect(holder);
+  holder.innerHTML='';holder.appendChild(answerBox(opts[correct].label||'Смотрите выделенный вариант',expl,null,true));
   SFX.play(live?'correct':'reveal');if(live)FX.conf(innerWidth/2,innerHeight*.45,60);
-  renderDock();updateTop();save();};
+  renderDock();updateTop();save();fitSoon();};
  opts.forEach((o,i)=>{const b=h('button','opt');b.type='button';
   b.innerHTML=`<span class="letter">${LET[i]}</span>`+(o.node?o.node:`<span>${o.label}</span>`);
   b.onclick=()=>{if(done)return;
@@ -209,25 +243,20 @@ function mcq(body,opts,correct,onCorrect,key){
    else{b.classList.add('wrong');verdict.className='verdict no';verdict.innerHTML=icon('x')+' Пока не то — попробуйте ещё раз';SFX.play('wrong');setTimeout(()=>b.classList.remove('wrong'),900);}};
   og.appendChild(b);els.push(b);});
  if(done){els.forEach((e,j)=>{e.classList.toggle('correct',j===correct);e.classList.toggle('dim',j!==correct);});
-  verdict.className='verdict ok';verdict.innerHTML=icon('check')+' ВЕРНО!';if(onCorrect)onCorrect(holder);}
+  verdict.className='verdict ok';verdict.innerHTML=icon('check')+' ВЕРНО!';
+  holder.appendChild(answerBox(opts[correct].label||'Смотрите выделенный вариант',expl,null,true));}
  else act('reveal','Показать ответ',()=>finish(false),'gold');
- return {isDone:()=>done};}
-function openQ(w,kick,cnt,title,prompt,bodyNode,answer,expl,fact,post){
- const body=baseHead(w,kick,cnt,title,prompt);
- if(bodyNode)body.appendChild(bodyNode);
- const holder=h('div');body.appendChild(holder);
- const show=live=>{holder.innerHTML='';holder.appendChild(answerBox(answer,expl,fact));if(live){SFX.play('reveal');if(post)playPost(post);}};
- if(S.revealed)show(false);else revealAct(()=>show(true));
+ nextGate=()=>done;
  return body;}
 
 /* ---------- рендер и навигация ---------- */
 let busy=false,busyW=null;
 function render(){
- runClean();Timer.stop();acts=[];nextHook=null;onKeyHook=null;
+ runClean();Timer.stop();acts=[];nextHook=null;onKeyHook=null;nextGate=null;gateMsg='Сначала ответьте на вопрос или откройте ответ';
  const el=$('#stage');el.innerHTML='';
  try{if(!S.started)mountIntro(el);else mountTask(el);}
  catch(err){console.error(err);el.innerHTML='';el.appendChild(h('div','screen brief',`<h1>Сцена восстанавливается…</h1><div class="flavor">Нажмите «Далее», чтобы продолжить. Прогресс сохранён.</div>`));}
- updateTop();renderDock();save();}
+ updateTop();renderDock();save();fitSoon();}
 function transition(mut){if(busy)return;busy=true;clearTimeout(busyW);busyW=setTimeout(()=>busy=false,1600);SFX.play('static');
  const w=$('#wipe'),st=$('#stage');w.classList.remove('on');void w.offsetWidth;w.classList.add('on');st.classList.add('out');
  setTimeout(()=>{try{mut();}catch(e){console.error(e);}render();st.classList.remove('out');st.classList.add('in');
@@ -238,6 +267,7 @@ function next(){if(S.stage===6)return;const st=STAGES[S.stage];
  S.stage++;S.task=0;S.revealed=false;
  if(wasNew){SFX.play('restore');setTimeout(()=>toast(`Блок «${st.part}» восстановлен • сигнал ${signalPct()}%`),450);}}
 function prev(){if(S.task>0)S.task--;else if(S.stage>0){S.stage--;S.task=STAGES[S.stage].tasks.length-1;}S.revealed=false;}
+function tryNext(){if(nextGate&&!nextGate()){toast(gateMsg);return;}if(nextHook&&nextHook())return;transition(next);}
 function startGame(){transition(()=>{S.started=true;S.stage=0;S.task=0;S.revealed=false;});}
 function resetAll(){if(!confirm('Сбросить весь прогресс и начать эфир заново?'))return;
  try{localStorage.removeItem(SAVE);}catch(e){}
@@ -259,12 +289,14 @@ function renderDock(){
  d.appendChild(sel);
  d.appendChild(h('div','sp'));
  acts.forEach(a=>{const b=h('button','dbtn '+(a.cls||''),a.label);b.onclick=a.fn;d.appendChild(b);});
- if(S.stage!==6){const nx=h('button','dbtn primary','ДАЛЕЕ '+icon('next'));
-  nx.onclick=()=>{if(nextHook&&nextHook())return;transition(next);};d.appendChild(nx);}}
+ if(S.stage!==6){const locked=nextGate&&!nextGate();
+  const nx=h('button','dbtn primary'+(locked?' locked':''),'ДАЛЕЕ '+icon('next'));
+  nx.title=locked?gateMsg:'Следующее задание';
+  nx.onclick=tryNext;d.appendChild(nx);}}
 function toggleFS(){if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});}
  else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
   if(p&&p.catch)p.catch(()=>toast('Полноэкранный режим недоступен в этом браузере'));}}
-document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;const b=$('#fsBtn');b.classList.toggle('active',on);b.querySelector('span').textContent=on?'ВЫЙТИ':'ВЕСЬ ЭКРАН';});
+document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;const b=$('#fsBtn');b.classList.toggle('active',on);b.querySelector('span').textContent=on?'ВЫЙТИ':'ВЕСЬ ЭКРАН';fitSoon();});
 
 /* ---------- задания ---------- */
 function mountTask(el){
@@ -273,44 +305,34 @@ function mountTask(el){
  const cnt=st.tasks.length>1?`ЗАДАНИЕ ${S.task+1} / ${st.tasks.length}`:'';
  const w=h('div','screen');el.appendChild(w);
  switch(task.type){
-  case 'audio':{const body=baseHead(w,kick,cnt,task.title,task.prompt);body.appendChild(audioVis(task));
-   const holder=h('div');body.appendChild(holder);
-   const show=()=>{holder.innerHTML='';holder.appendChild(answerBox(task.answer,task.expl));SFX.play('reveal');};
-   if(S.revealed)show();else revealAct(show);break;}
-  case 'video':{const body=baseHead(w,kick,cnt,task.title,task.prompt);body.appendChild(videoVis(task));
-   const holder=h('div');body.appendChild(holder);
-   const show=()=>{holder.innerHTML='';holder.appendChild(answerBox(task.answer,task.expl));SFX.play('reveal');};
-   if(S.revealed)show();else revealAct(show);break;}
+  case 'audio':duoQ(w,kick,cnt,task.title,task.prompt,audioVis(task),()=>answerBox(task.answer,task.expl));break;
+  case 'video':duoQ(w,kick,cnt,task.title,task.prompt,videoVis(task),()=>answerBox(task.answer,task.expl));break;
   case 'image':{const z=h('div','media-zone');const f=h('div','photo-frame');
    const im=imgEl(task.media,'Кадр',()=>{z.innerHTML='';z.appendChild(missing(task.media));});
-   f.appendChild(im);z.appendChild(f);openQ(w,kick,cnt,task.title,task.prompt,z,task.answer,task.expl);break;}
+   f.appendChild(im);z.appendChild(f);
+   duoQ(w,kick,cnt,task.title,task.prompt,z,()=>answerBox(task.answer,task.expl));break;}
   case 'doc':{const doc=h('div','doc '+task.style);
    doc.innerHTML=`<div class="doc-head"><span>${task.stamp}</span><span class="stamp">${task.stamp}</span></div><div class="seal-wax">${icon('seal')}</div>`;
    const db=h('div','doc-body');db.textContent=task.text;doc.appendChild(db);
-   openQ(w,kick,cnt,task.title,task.prompt,doc,task.answer,task.expl,task.fact,task.post);break;}
+   duoQ(w,kick,cnt,task.title,task.prompt,doc,()=>answerBox(task.answer,task.expl,task.fact),true,task.post);break;}
   case 'grid':{const g=h('div','photo-grid');
    task.photos.forEach((p,i)=>{const c=h('div','photo-card');const ph=h('div','ph',`<span class="num">${i+1}</span>`);
     const im=imgEl(p[0],'Фото '+(i+1),()=>{ph.innerHTML='';ph.appendChild(missing(p[0]));});
     ph.appendChild(im);c.appendChild(ph);c.appendChild(h('div','cap'+(S.revealed?'':' hid'),p[1]));g.appendChild(c);});
-   const body=baseHead(w,kick,cnt,task.title,task.prompt);body.appendChild(g);
-   const holder=h('div');body.appendChild(holder);
-   const show=()=>{holder.innerHTML='';holder.appendChild(answerBox(task.answer,task.expl));
-    g.querySelectorAll('.cap').forEach((c,i)=>{c.classList.remove('hid');c.style.animationDelay=(i*.15)+'s';});SFX.play('reveal');};
-   if(S.revealed)show();else revealAct(show);break;}
+   duoQ(w,kick,cnt,task.title,task.prompt,g,()=>{g.querySelectorAll('.cap').forEach((c,i)=>{c.classList.remove('hid');c.style.animationDelay=(i*.15)+'s';});
+    return answerBox(task.answer,task.expl);});break;}
   case 'chgk':mountChgk(w,task,kick,cnt);break;
   case 'object':{const o=OBJ[task.oi];const z=h('div','showcase',`<span class="tag">НАХОДКА №${S.task+1}</span>`);
    const im=imgEl(o.f,'Находка',()=>{z.innerHTML='';z.appendChild(missing(o.f));});z.appendChild(im);
-   const body=baseHead(w,kick,cnt,task.title,task.prompt);body.appendChild(z);
-   const holder=h('div');body.appendChild(holder);
-   const show=()=>{holder.innerHTML='';const a=answerBox(o.n,'Исходное описание нейросети:');a.appendChild(h('div','obj-desc',o.d));holder.appendChild(a);SFX.play('reveal');};
-   if(S.revealed)show();else revealAct(show);break;}
+   duoQ(w,kick,cnt,task.title,task.prompt,z,()=>{const a=answerBox(o.n,'Исходное описание нейросети:');a.appendChild(h('div','obj-desc',o.d));return a;});break;}
   case 'camp':mountCamp(w,kick);break;
   case 'pat':mountPat(w,kick);break;
   case 'cube':mountCube(w,kick);break;
   case 'react':mountReact(w,kick);break;
   case 'maze':mountMaze(w,kick);break;
   case 'vault':mountVault(w,kick);break;
-  case 'fin':mountFin(w);break;}}
+  case 'fin':mountFin(w);break;}
+ fitSoon();}
 function audioVis(task){
  const z=h('div','media-zone');const p=h('div','player');
  if(task.vis==='vinyl')p.innerHTML=`<div class="tonearm"></div><div class="vinyl"></div>`;
@@ -353,7 +375,7 @@ function mountChgk(w,task,kick,cnt){
  }else{
   const doc=h('div','doc dossier',`<div class="doc-head"><span>АРХИВ РАССЛЕДОВАНИЙ</span><span class="stamp">ДЕЛО №${task.idx+1}</span></div><div class="seal-wax">${icon('seal')}</div>`);
   const db=h('div','doc-body');db.textContent=it.q;doc.appendChild(db);
-  openQ(w,kick,cnt,it.t,'Обсудите вопрос и дайте свой ответ.',doc,esc(it.a));}}
+  duoQ(w,kick,cnt,it.t,'Обсудите вопрос и дайте свой ответ.',doc,()=>answerBox(esc(it.a)),true);}}
 
 /* ---------- испытание 1: лагерь ---------- */
 const CAMPQ=[
@@ -381,7 +403,7 @@ function mountCamp(w,kick){
  const d=td();if(!d.phase)d.phase='brief';if(d.qi==null)d.qi=0;
  if(d.phase==='brief'){
   const b=baseHead(w,kick,'ИСПЫТАНИЕ 1 / 6','Лагерь под наблюдением','');
-  b.appendChild(h('div','rules',`<div class="rl">${icon('eye')}<span>Сейчас появится сцена зимнего лагеря. У вас <b>25 секунд</b>, чтобы рассмотреть её.</span></div><div class="rl">${icon('check')}<span>Потом сцена исчезнет, и вы ответите на <b>4 вопроса по памяти</b>. Правильный ответ сразу подсветится зелёным.</span></div><div class="rl">${icon('spark')}<span>За испытание вы получите <b>первую часть кода</b> хранилища.</span></div>`));
+  b.appendChild(h('div','rules',`<div class="rl">${icon('eye')}<span>Сейчас появится сцена зимнего лагеря. У вас <b>25 секунд</b>, чтобы рассмотреть её.</span></div><div class="rl">${icon('check')}<span>Потом сцена исчезнет, и вы ответите на <b>4 вопроса по памяти</b> — каждый отдельно,的正确 ответ сразу подсветится зелёным.</span></div><div class="rl">${icon('spark')}<span>За испытание вы получите <b>первую часть кода</b> хранилища.</span></div>`));
   const row=h('div','btn-row');const btn=h('button','btn big gold',icon('eye')+' НАЧАТЬ ПРОСМОТР • 25 С');
   btn.onclick=()=>{d.phase='observe';SFX.play('whoosh');render();};row.appendChild(btn);b.appendChild(row);
   act('start','▶ Начать просмотр',()=>{d.phase='observe';render();},'primary');
@@ -392,9 +414,11 @@ function mountCamp(w,kick){
   const toQ=()=>{Timer.stop();d.phase='q';d.qi=0;SFX.play('static');render();};
   r.up(25,25);Timer.start(25,toQ,(l,t)=>r.up(l,t));clean(()=>Timer.stop());
   act('finish','⏭ Завершить досрочно',toQ,'gold');
+  nextGate=()=>false;gateMsg='Дождитесь конца просмотра или нажмите «Завершить досрочно»';
  }else if(d.phase==='q'){
-  const q=CAMPQ[d.qi];const b=baseHead(w,kick,`ВОПРОС ${d.qi+1} / 4 • ПО ПАМЯТИ`,'Лагерь под наблюдением',q.q);
-  mcq(b,q.o.map(o=>({label:o})),q.c,holder=>{holder.appendChild(answerBox(q.o[q.c],'Именно так было на сцене.'));},'q'+d.qi);
+  const q=CAMPQ[d.qi];
+  mcqQ(w,kick,`ВОПРОС ${d.qi+1} / 4 • ПО ПАМЯТИ`,'Лагерь под наблюдением','',h('div','q-big',q.q),
+   q.o.map(o=>({label:o})),q.c,'Именно так было на сцене.','q'+d.qi);
   nextHook=()=>{if(d.qi<3){d.qi++;render();return true;}d.phase='reward';render();return true;};
  }else{award(0);const b=baseHead(w,kick,'ИСПЫТАНИЕ 1 / 6','Испытание пройдено','');b.appendChild(reward('I','За наблюдательность — первая часть кода хранилища.'));}}
 function award(i){if(S.frags[i]==null){S.frags[i]=FRAG[i];save();}}
@@ -408,27 +432,27 @@ function dots(shape,n,col){const P=[[50,50],[32,38],[68,38],[32,64],[68,64]];let
 const PAT=[
  {t:'Уровень 1 • Разминка',rule:'Фигуры повторяются по кругу: круг → треугольник → квадрат. Какая следующая?',
   seq:[fig('circle','#d64545'),fig('tri','#3fae6a'),fig('square','#e8b64c'),fig('circle','#d64545'),fig('tri','#3fae6a')],
-  opts:[{node:fig('circle','#d64545')},{node:fig('square','#e8b64c')},{node:fig('tri','#3fae6a')},{node:fig('square','#3fae6a')}],c:1,
+  opts:[{node:fig('circle','#d64545'),label:'Круг'},{node:fig('square','#e8b64c'),label:'Золотой квадрат'},{node:fig('tri','#3fae6a'),label:'Треугольник'},{node:fig('square','#3fae6a'),label:'Зелёный квадрат'}],c:1,
   a:'Золотой квадрат',e:'После треугольника снова идёт золотой квадрат.'},
  {t:'Уровень 2 • Поворот',rule:'Стрелка каждый раз поворачивается на 45° по часовой стрелке. Куда она повернётся дальше?',
   seq:[0,45,90,135,180].map(d=>arrow(d,'#5aa7d6')),
-  opts:[{node:arrow(225,'#5aa7d6')},{node:arrow(270,'#5aa7d6')},{node:arrow(315,'#5aa7d6')},{node:arrow(180,'#5aa7d6')}],c:0,
+  opts:[{node:arrow(225,'#5aa7d6'),label:'Влево-вниз'},{node:arrow(270,'#5aa7d6'),label:'Влево'},{node:arrow(315,'#5aa7d6'),label:'Влево-вверх'},{node:arrow(180,'#5aa7d6'),label:'Вниз'}],c:0,
   a:'Стрелка влево-вниз (225°)',e:'0° → 45° → 90° → 135° → 180° → 225°.'},
  {t:'Уровень 3 • Три правила',rule:'Форма чередуется круг/квадрат, точек каждый раз на одну больше, цвет идёт по циклу красный → зелёный → золотой. Что дальше?',
   seq:[dots('c',1,'#d64545'),dots('s',2,'#3fae6a'),dots('c',3,'#e8b64c'),dots('s',4,'#d64545')],
-  opts:[{node:dots('c',5,'#3fae6a')},{node:dots('s',5,'#3fae6a')},{node:dots('c',4,'#3fae6a')},{node:dots('c',5,'#d64545')}],c:0,
+  opts:[{node:dots('c',5,'#3fae6a'),label:'Зелёный круг, 5 точек'},{node:dots('s',5,'#3fae6a'),label:'Зелёный квадрат, 5 точек'},{node:dots('c',4,'#3fae6a'),label:'Зелёный круг, 4 точки'},{node:dots('c',5,'#d64545'),label:'Красный круг, 5 точек'}],c:0,
   a:'Зелёный круг с пятью точками',e:'Круг после квадрата, 5 точек после 4, зелёный после красного.'}];
 function mountPat(w,kick){
  const d=td();if(d.level==null)d.level=0;
  if(d.level>2){award(1);const b=baseHead(w,kick,'ИСПЫТАНИЕ 2 / 6','Система сломана','');b.appendChild(reward('II','Все три закономерности разгаданы — вторая часть кода ваша.'));return;}
  const L=PAT[d.level];
- const b=baseHead(w,kick,`УРОВЕНЬ ${d.level+1} / 3`,L.t,L.rule);
+ const left=h('div');
  const strip=h('div','seq-strip');
  L.seq.forEach((s,i)=>{strip.appendChild(h('div','seq-cell',s));if(i<L.seq.length-1)strip.appendChild(h('span','seq-sep','→'));});
- strip.appendChild(h('span','seq-sep','→'));strip.appendChild(h('div','seq-cell q','?'));b.appendChild(strip);
+ strip.appendChild(h('span','seq-sep','→'));strip.appendChild(h('div','seq-cell q','?'));left.appendChild(strip);
  const tr=h('div','timer-row');const r=ring();r.up(30,30);const note=h('div','timer-note','На размышление — 30 секунд. Таймер запускает ведущая.');
- tr.appendChild(r);tr.appendChild(note);b.appendChild(tr);
- mcq(b,L.opts,L.c,holder=>{holder.appendChild(answerBox(L.a,L.e));},'l'+d.level);
+ tr.appendChild(r);tr.appendChild(note);left.appendChild(tr);
+ mcqQ(w,kick,`УРОВЕНЬ ${d.level+1} / 3`,L.t,L.rule,left,L.opts,L.c,L.e,'l'+d.level);
  act('timer','⏱ Таймер 30 с',()=>{if(Timer.running){Timer.stop();note.textContent='Таймер остановлен.';}
   else Timer.start(30,()=>{note.innerHTML='<span class="timeup">ВРЕМЯ ВЫШЛО — обсуждайте без таймера</span>';SFX.play('wrong');},(l,t)=>r.up(l,t));},'primary');
  clean(()=>Timer.stop());
@@ -440,7 +464,7 @@ const G='#1d6b45',R='#b03a3a',A='#e8b64c';
 const CQ=[
  {q:'Сколько всего кубиков в конструкции? Вращайте её и считайте.',o:['11','12','13','14'],c:2,a:'13 кубиков',e:'Нижний слой — кольцо из 8 кубиков, второй слой — 4 кубика по сторонам и 1 золотой в центре. 8 + 4 + 1 = 13.'},
  {q:'Как конструкция выглядит сверху? Углы, стороны и центр — какого цвета?',
-  o:[{node:topGrid([[R,G,R],[G,A,G],[R,G,R]])},{node:topGrid([[G,R,G],[R,A,R],[G,R,G]])},{node:topGrid([[G,G,G],[G,A,G],[G,G,G]])},{node:topGrid([[G,R,G],[R,null,R],[G,R,G]])}],c:1,
+  o:[{node:topGrid([[R,G,R],[G,A,G],[R,G,R]]),label:'Вариант А'},{node:topGrid([[G,R,G],[R,A,R],[G,R,G]]),label:'Углы зелёные, стороны красные, центр золотой'},{node:topGrid([[G,G,G],[G,A,G],[G,G,G]]),label:'Всё зелёное'},{node:topGrid([[G,R,G],[R,null,R],[G,R,G]]),label:'Пустой центр'}],c:1,
   a:'Углы — зелёные, стороны — красные, центр — золотой',e:'Сверху видны углы нижнего кольца (зелёные), кубики второго слоя по сторонам (красные) и золотой в центре.'},
  {q:'Где спрятан золотой кубик?',o:['На самом верху','В центре, на втором уровне','В углу нижнего слоя','Под конструкцией'],c:1,
   a:'В центре, на втором уровне',e:'Золотой кубик стоит в середине второго слоя — его видно через промежутки между красными кубиками.'}];
@@ -448,9 +472,7 @@ function mountCube(w,kick){
  const d=td();if(d.qi==null)d.qi=0;if(d.yaw==null)d.yaw=35;if(d.pitch==null)d.pitch=-24;
  if(d.qi>2){award(2);const b=baseHead(w,kick,'ИСПЫТАНИЕ 3 / 6','Конструкция разобрана','');b.appendChild(reward('III','Третья часть кода ваша.'));return;}
  const Q=CQ[d.qi];
- const b=baseHead(w,kick,`ВОПРОС ${d.qi+1} / 3`,'Посмотри с другой стороны',Q.q);
  const scene=h('div','cube-scene');scene.innerHTML=`<div class="cube-shadow"></div><div class="cube-persp"><div class="cube-world"></div></div><div class="cube-hint">ПЕРЕТАСКИВАЙТЕ МЫШЬЮ, ЧТОБЫ ВРАЩАТЬ</div>`;
- b.appendChild(scene);
  const world=scene.querySelector('.cube-world');const Sz=62,H=31;let yaw=d.yaw,pitch=d.pitch,speed=18,paused=false,drag=null,ex=0,exT=0;
  const els=[];
  CUBES.forEach(c=>{const cu=h('div','cube'+(c.c==='a'?' goldpulse':''));const col=CF[c.c];
@@ -464,7 +486,7 @@ function mountCube(w,kick){
  scene.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};scene.setPointerCapture(e.pointerId);});
  scene.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.45;pitch=clamp(pitch+(e.clientY-drag.y)*.3,-72,-4);drag={x:e.clientX,y:e.clientY};});
  scene.addEventListener('pointerup',()=>drag=null);
- mcq(b,Q.o.map(o=>o.node?o:{label:o}),Q.c,holder=>{holder.appendChild(answerBox(Q.a,Q.e));if(d.qi===2)exT=1;},'q'+d.qi);
+ mcqQ(w,kick,`ВОПРОС ${d.qi+1} / 3`,'Посмотри с другой стороны',Q.q,scene,Q.o.map(o=>o.node?o:{label:o}),Q.c,Q.e,'q'+d.qi);
  act('pause','⏸ / ▶ Вращение',()=>{paused=!paused;},'primary');
  nextHook=()=>{d.qi++;render();return true;};}
 
@@ -502,9 +524,9 @@ function mountReact(w,kick){
   act('replay','⟳ Повторить показ',()=>{clearTimeout(t);idx=-1;caught=0;if(cnt)cnt.textContent='ПОЙМАНО: 0 / 5';step();});
   if(R.catch){act('catch','★ ПОЙМАТЬ!',doCatch,'primary');onKeyHook=e=>{if(e.code==='Space'){e.preventDefault();doCatch();return true;}return false;};}
   clean(()=>clearTimeout(t));step();
+  nextGate=()=>false;gateMsg='Дождитесь конца раунда';
  }else if(d.phase==='q'){
-  const b=baseHead(w,kick,`РАУНД ${d.round+1} / 3`,R.name,R.q);
-  mcq(b,R.o.map(o=>({label:o})),R.c,holder=>{holder.appendChild(answerBox(R.a,R.e));},'r'+d.round);
+  mcqQ(w,kick,`РАУНД ${d.round+1} / 3`,R.name,R.q,h('div','q-big',R.q),R.o.map(o=>({label:o})),R.c,R.e,'r'+d.round);
   nextHook=()=>{d.round++;d.phase='intro';render();return true;};
  }else{
   const n=d.caught||0;const b=baseHead(w,'РАУНД 3 • ИТОГ','','Реакция титанов',`Поймано золотых звёзд: <b>${n} из 5</b>. ${n>=4?'Молниеносно!':n>=2?'Отличная охота!':'Звёзды оказались хитрыми — но эфир всё равно восстановлен!'}`);
@@ -516,7 +538,7 @@ function mountMaze(w,kick){
  const T=56;const cell=(x,y)=>(MAZE[y]||'')[x]||'#';
  if(d.phase==='brief'){
   const b=baseHead(w,kick,'ИСПЫТАНИЕ 5 / 6','Охота за сокровищами','');
-  b.appendChild(h('div','rules',`<div class="rl">${icon('key')}<span>Найдите <b>три золотых ключа</b> в разных залах храма.</span></div><div class="rl">${icon('x')}<span>Плиты с трещинами — <b>ловушки</b>: наступивший возвращается ко входу, но ключи сохраняются.</span></div><div class="rl">${icon('check')}<span>Дверь сокровищницы откроется только с <b>тремя ключами</b>.</span></div><div class="rl">${icon('map')}<span>Управление: стрелки или WASD на клавиатуре, кнопки под картой, или клик по соседней плитке.</span></div>`));
+  b.appendChild(h('div','rules',`<div class="rl">${icon('key')}<span>Найдите <b>три золотых ключа</b> в разных залах храма.</span></div><div class="rl">${icon('x')}<span>Плиты с трещинами — <b>ловушки</b>: наступивший возвращается ко входу, но ключи сохраняются.</span></div><div class="rl">${icon('check')}<span>Дверь сокровищницы откроется только с <b>тремя ключами</b>.</span></div><div class="rl">${icon('map')}<span>Управление: стрелки или WASD, кнопки под картой, или клик по соседней плитке.</span></div>`));
   const row=h('div','btn-row');const btn=h('button','btn big gold',icon('map')+' НАЧАТЬ ЭКСПЕДИЦИЮ');
   btn.onclick=()=>{d.phase='map';SFX.play('whoosh');render();};row.appendChild(btn);b.appendChild(row);
   act('start','▶ Начать экспедицию',()=>{d.phase='map';render();},'primary');return;}
@@ -560,7 +582,8 @@ function mountMaze(w,kick){
   const x=+r.dataset.x,y=+r.dataset.y,dx=x-d.pos.x,dy=y-d.pos.y;if(Math.abs(dx)+Math.abs(dy)===1)move(dx,dy);});
  onKeyHook=e=>{const m={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0]}[e.code];
   if(m){e.preventDefault();move(m[0],m[1]);return true;}return false;};
- act('resetmap','⟳ Сбросить карту',()=>{S.td[tk()]={phase:'map'};render();});}
+ act('resetmap','⟳ Сбросить карту',()=>{S.td[tk()]={phase:'map'};render();});
+ nextGate=()=>d.phase==='won';gateMsg='Найдите сокровище, чтобы продолжить';}
 
 /* ---------- испытание 6: хранилище ---------- */
 function mountVault(w,kick){
@@ -589,7 +612,8 @@ function mountVault(w,kick){
  onKeyHook=e=>{if(d.open)return false;
   if(/^Digit\d$/.test(e.code)||/^Numpad\d$/.test(e.code)){press(e.code.slice(-1));return true;}
   if(e.code==='Backspace'){press('⌫');return true;}
-  if(e.code==='Enter'){submit();return true;}return false;};}
+  if(e.code==='Enter'){submit();return true;}return false;};
+ nextGate=()=>!!d.open;gateMsg='Введите код и откройте хранилище';}
 
 /* ---------- финал ---------- */
 function mountFin(w){
@@ -690,7 +714,7 @@ document.addEventListener('keydown',e=>{
   else if(e.code==='KeyF')toggleFS();
   else if(e.code==='KeyM'){S.muted=!S.muted;SFX.mute();updateTop();save();}return;}
  if(onKeyHook&&onKeyHook(e))return;
- if(e.code==='ArrowRight'||e.code==='PageDown'){e.preventDefault();if(S.stage===6)return;if(nextHook&&nextHook())return;transition(next);}
+ if(e.code==='ArrowRight'||e.code==='PageDown'){e.preventDefault();tryNext();}
  else if(e.code==='ArrowLeft'||e.code==='PageUp'){e.preventDefault();transition(prev);}
  else if(e.code==='KeyA'||e.code==='KeyR'){const a=acts.find(a=>a.id==='reveal');if(a)a.fn();}
  else if(e.code==='KeyF')toggleFS();
